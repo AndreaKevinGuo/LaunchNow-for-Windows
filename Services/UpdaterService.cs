@@ -18,7 +18,7 @@ public sealed record UpdateCheckResult(
 /// </summary>
 public sealed class UpdaterService
 {
-    public const string CurrentVersion = "1.0.0";
+    public const string CurrentVersion = "1.0.1";
     public const string RepositoryOwner = "AndreaKevinGuo";
     public const string RepositoryName = "LaunchNow-for-Windows";
     public const string RepositoryUrl = $"https://github.com/{RepositoryOwner}/{RepositoryName}";

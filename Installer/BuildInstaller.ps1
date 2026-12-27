@@ -1,4 +1,4 @@
-# One-click build script for LaunchNow for Windows v1.0.0 standalone installer
+# One-click build script for LaunchNow for Windows v1.0.1 standalone installer
 param(
     [string]$Configuration = "Release"
 )

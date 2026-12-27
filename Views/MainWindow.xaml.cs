@@ -256,14 +256,34 @@ public sealed partial class MainWindow : Window
 
         _store.WindowModeChanged += isFullscreen =>
         {
-            ApplyBackdropAndFrame();
-            _modeHelper.ApplyModeGeometry(
-                isFullscreen,
-                _store.Settings,
-                useCursorMonitor: false);
-            if (_isShown)
+            bool wasSuspended = _suspendAutoHide;
+            _suspendAutoHide = true;
+            _deactivationCheckTimer.Stop();
+            try
             {
-                Win32Interop.ForceForegroundWindow(_hwnd);
+                ApplyBackdropAndFrame();
+                _modeHelper.ApplyModeGeometry(
+                    isFullscreen,
+                    _store.Settings,
+                    useCursorMonitor: false);
+                if (_isShown)
+                {
+                    _lastShowUtc = DateTime.UtcNow;
+                    Win32Interop.ForceForegroundWindow(_hwnd);
+                    Activate();
+                }
+            }
+            finally
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _suspendAutoHide = wasSuspended;
+                    if (_isShown && !_isHiding && !_isQuitting && Win32Interop.GetForegroundWindow() != _hwnd)
+                    {
+                        Win32Interop.ForceForegroundWindow(_hwnd);
+                        Activate();
+                    }
+                });
             }
         };
         _store.BackdropSettingsChanged += ApplyBackdropAndFrame;
@@ -746,7 +766,7 @@ public sealed partial class MainWindow : Window
         }
 
         // Case 1: LaunchNow is currently visibly shown -> hide immediately!
-        if (_isShown && !_isHiding)
+        if (_isShown && !_isHiding && Win32Interop.IsWindowVisible(_hwnd))
         {
             ClearTaskbarAutoHideLatch();
             HideLaunchpad(animate: true);
@@ -856,7 +876,7 @@ public sealed partial class MainWindow : Window
     {
         await _store.InitializeAsync();
 
-        bool shouldStartHidden = startHiddenArg || _store.Settings.StartInBackground;
+        bool shouldStartHidden = startHiddenArg && _store.Settings.StartInBackground;
         if (shouldStartHidden)
         {
             if (!_isShown)
@@ -878,7 +898,7 @@ public sealed partial class MainWindow : Window
         if ((now - _lastToggleUtc).TotalMilliseconds < 150) return;
         _lastToggleUtc = now;
 
-        if (_isShown && !_isHiding)
+        if (_isShown && !_isHiding && Win32Interop.IsWindowVisible(_hwnd))
         {
             HideLaunchpad(animate: true);
         }
@@ -891,7 +911,7 @@ public sealed partial class MainWindow : Window
     public void ShowLaunchpad()
     {
         if (_isQuitting) return;
-        if (_isShown && !_isHiding) return;
+        if (_isShown && !_isHiding && Win32Interop.IsWindowVisible(_hwnd)) return;
 
         int gen = ++_transitionGeneration;
         ClearTaskbarAutoHideLatch();

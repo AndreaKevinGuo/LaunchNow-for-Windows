@@ -65,7 +65,7 @@
 
 #### Option 1: Standalone Installer (Recommended)
 
-1. Download the latest `LaunchNow_Setup_1.0.0_x64.exe` from the [Releases page](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest).
+1. Download the latest `LaunchNow_Setup_1.0.1_x64.exe` from the [Releases page](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest).
 2. Run the installer — it is **completely self-contained** (no need to separately install .NET 10 or Windows App Runtime).
 3. Launch **LaunchNow** — pin it to your Taskbar, or configure **Launch at Login**, **Start silently in background**, and a **Global Hotkey** inside Settings (`Ctrl + ,`).
 
@@ -93,7 +93,7 @@ Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSo
 powershell -ExecutionPolicy Bypass -File .\Installer\BuildInstaller.ps1
 ```
 
-The self-contained installer will be generated in `Release\LaunchNow_Setup_1.0.0_x64.exe`.
+The self-contained installer will be generated in `Release\LaunchNow_Setup_1.0.1_x64.exe`.
 
 ---
 
@@ -149,7 +149,7 @@ LaunchNow/
 
 ### 🚀 安装与使用
 
-1. **直接安装（推荐）**：前往 [Releases 页面](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest) 下载 `LaunchNow_Setup_1.0.0_x64.exe` 一键安装。安装包已内置独立运行时，无需额外安装 .NET 或 Windows App Runtime。
+1. **直接安装（推荐）**：前往 [Releases 页面](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest) 下载 `LaunchNow_Setup_1.0.1_x64.exe` 一键安装。安装包已内置独立运行时，无需额外安装 .NET 或 Windows App Runtime。
 2. **源码编译与打包**：
    - 环境要求：Windows 10 (19041+) / Windows 11 (x64)、[.NET 10 SDK](https://dotnet.microsoft.com/)。
    - 命令行构建：`dotnet build LaunchNow.csproj -c Release -p:Platform=x64`
