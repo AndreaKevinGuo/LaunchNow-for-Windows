@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="LaunchNow.Views.FolderOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed">
+
+    <Grid x:Name="OverlayRoot" Background="Transparent">
+        <!-- Transparent Backdrop Scrim: clicking outside closes folder without adding any gray tint -->
+        <Grid
+            x:Name="Scrim"
+            Background="Transparent"
+            PointerPressed="Scrim_PointerPressed" />
+
+        <!-- Centered Crystal-Clear Glass Folder Card (inherits Main Window's exact translucent backdrop with zero gray layer) -->
+        <Grid
+            x:Name="FolderCard"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+
+            <!-- Pure Transparent Rounded Glass Frame & Content -->
+            <Border
+                x:Name="FolderFrameBorder"
+                CornerRadius="30"
+                BorderThickness="1"
+                Background="Transparent"
+                BorderBrush="{ThemeResource LaunchNowWindowBorderBrush}"
+                Padding="28,24,28,24">
+                <Grid RowSpacing="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Folder Title (Double-click or Click to Rename Inline) -->
+                    <Grid Grid.Row="0" HorizontalAlignment="Stretch">
+                        <TextBlock
+                            x:Name="FolderTitleText"
+                            FontSize="26"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource LaunchNowTextPrimaryBrush}"
+                            HorizontalAlignment="Center"
+                            TextAlignment="Center"
+                            Padding="16,4"
+                            DoubleTapped="FolderTitleText_DoubleTapped"
+                            Tapped="FolderTitleText_Tapped" />
+
+                        <TextBox
+                            x:Name="FolderTitleEditor"
+                            FontSize="24"
+                            FontWeight="SemiBold"
+                            TextAlignment="Center"
+                            HorizontalAlignment="Center"
+                            MinWidth="240"
+                            MaxWidth="420"
+                            CornerRadius="12"
+                            Visibility="Collapsed"
+                            KeyDown="FolderTitleEditor_KeyDown"
+                            LostFocus="FolderTitleEditor_LostFocus" />
+                    </Grid>
+
+                    <!-- 6-Column Scrollable App Grid -->
+                    <ScrollViewer
+                        x:Name="FolderScrollViewer"
+                        Grid.Row="1"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        SizeChanged="FolderScrollViewer_SizeChanged">
+                        <Canvas
+                            x:Name="FolderGridCanvas"
+                            Background="Transparent"
+                            PointerPressed="FolderGridCanvas_PointerPressed"
+                            PointerMoved="FolderGridCanvas_PointerMoved"
+                            PointerReleased="FolderGridCanvas_PointerReleased"
+                            PointerCanceled="FolderGridCanvas_PointerCanceled" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

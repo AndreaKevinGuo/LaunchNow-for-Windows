@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="LaunchNow.Views.LaunchpadPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="RootContainer" Background="Transparent">
+        <!-- Main Launchpad content layer (dims & gently scales back when folder is open) -->
+        <Grid
+            x:Name="MainContentLayer"
+            Background="Transparent"
+            PointerPressed="MainContentLayer_PointerPressed"
+            PointerWheelChanged="MainContentLayer_PointerWheelChanged">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Bar: Adaptive between Centered Pill (Classic Fullscreen) and Clean Header (Modern Windowed) -->
+            <Grid x:Name="TopBarGrid" Grid.Row="0" Margin="24,18,24,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Search Bar Container with subtle ambient DropShadow -->
+                <Grid
+                    x:Name="SearchBarContainer"
+                    Grid.Column="0"
+                    Height="42"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    PointerPressed="StopDismissPropagation_PointerPressed">
+                    <Grid
+                        x:Name="SearchBarShadowHost"
+                        IsHitTestVisible="False" />
+                    <Border
+                        x:Name="SearchBarBorder"
+                        CornerRadius="14"
+                        Background="{ThemeResource LaunchNowSearchBgBrush}"
+                        BorderBrush="{ThemeResource LaunchNowSearchBorderBrush}"
+                        BorderThickness="1"
+                        Padding="14,0,8,0">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                Glyph="&#xE721;"
+                                FontSize="15"
+                                Foreground="{ThemeResource LaunchNowTextSecondaryBrush}"
+                                VerticalAlignment="Center" />
+
+                            <TextBox
+                                x:Name="SearchBox"
+                                Grid.Column="1"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                FontSize="15"
+                                VerticalAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Padding="0,4,0,4"
+                                Foreground="{ThemeResource LaunchNowTextPrimaryBrush}"
+                                TextChanged="SearchBox_TextChanged"
+                                TextCompositionStarted="SearchBox_TextCompositionStarted"
+                                TextCompositionEnded="SearchBox_TextCompositionEnded"
+                                GotFocus="SearchBox_GotFocus"
+                                LostFocus="SearchBox_LostFocus"
+                                PreviewKeyDown="SearchBox_PreviewKeyDown">
+                                <TextBox.Resources>
+                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                </TextBox.Resources>
+                            </TextBox>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Settings Button Only (Mode switching is in Settings & System Tray) -->
+                <Button
+                    x:Name="SettingsButton"
+                    Grid.Column="1"
+                    Margin="12,0,0,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource LaunchNowGhostIconButtonStyle}"
+                    PointerPressed="StopDismissPropagation_PointerPressed"
+                    Click="SettingsButton_Click">
+                    <FontIcon
+                        Glyph="&#xE713;"
+                        FontSize="16"
+                        Foreground="{ThemeResource LaunchNowTextSecondaryBrush}" />
+                </Button>
+            </Grid>
+
+            <!-- Subtle Hairline Divider (Visible in Windowed Mode) -->
+            <Border
+                x:Name="HeaderDivider"
+                Grid.Row="1"
+                Height="1"
+                Margin="24,0,24,6"
+                Background="{ThemeResource LaunchNowHairlineBrush}" />
+
+            <!-- Paged 7x5 App Grid Viewport -->
+            <Grid
+                x:Name="GridViewport"
+                Grid.Row="2"
+                Background="Transparent"
+                SizeChanged="GridViewport_SizeChanged"
+                PointerPressed="GridViewport_PointerPressed"
+                PointerMoved="GridViewport_PointerMoved"
+                PointerReleased="GridViewport_PointerReleased"
+                PointerCanceled="GridViewport_PointerCanceled">
+
+                <!-- Empty / No search results state -->
+                <StackPanel
+                    x:Name="EmptyStatePanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="12"
+                    Visibility="Collapsed"
+                    IsHitTestVisible="False">
+                    <FontIcon
+                        x:Name="EmptyStateIcon"
+                        Glyph="&#xE721;"
+                        FontSize="42"
+                        Foreground="{ThemeResource LaunchNowTextTertiaryBrush}" />
+                    <TextBlock
+                        x:Name="EmptyStateText"
+                        FontSize="18"
+                        Foreground="{ThemeResource LaunchNowTextSecondaryBrush}"
+                        HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Horizontal Sliding Page Strip (GPU Translation animated) -->
+                <Canvas x:Name="PagesClipHost" Background="Transparent">
+                    <StackPanel
+                        x:Name="PagesStrip"
+                        Orientation="Horizontal"
+                        Background="Transparent" />
+                </Canvas>
+
+                <!-- Floating Drag Preview Layer -->
+                <Canvas
+                    x:Name="DragOverlayCanvas"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+
+                <!-- Lock Mode (Alt) Floating Indicator Pill -->
+                <Border
+                    x:Name="LockModeBanner"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="0,8,0,0"
+                    Padding="14,7"
+                    CornerRadius="16"
+                    Background="{ThemeResource LaunchNowLockBadgeBgBrush}"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE72E;" FontSize="13" Foreground="White" />
+                        <TextBlock
+                            x:Name="LockModeText"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Foreground="White" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Pagination Indicator Dots -->
+            <StackPanel
+                x:Name="PageDotsPanel"
+                Grid.Row="3"
+                Orientation="Horizontal"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="8"
+                Margin="0,10,0,18"
+                PointerPressed="StopDismissPropagation_PointerPressed" />
+        </Grid>
+    </Grid>
+</UserControl>
