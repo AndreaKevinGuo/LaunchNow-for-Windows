@@ -37,6 +37,7 @@
 
   <ItemGroup>
     <Compile Remove="Installer\**\*.cs" />
+    <Compile Remove="publish\**\*.cs" />
     <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
     <Content Include="Assets\LaunchNow.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

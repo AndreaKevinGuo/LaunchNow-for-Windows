@@ -67,7 +67,7 @@
 
 1. Download either package from the [Releases page](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest):
    - **Standalone Installer**: `LaunchNow_Setup_1.0.2_x64.exe` (one-click install / upgrade)
-   - **Portable ZIP**: `LaunchNow_Portable_1.0.2_x64.zip` (unzip and run `LaunchNow\LaunchNow.exe` directly)
+   - **Portable ZIP**: `LaunchNow_Portable_1.0.2_x64.zip` (unzip and run `LaunchNow.exe` directly)
 2. Both packages are **completely self-contained** (no need to separately install .NET 10 or Windows App Runtime).
 3. Launch **LaunchNow** — pin it to your Taskbar, or configure **Launch at Login**, **Start silently in background**, and a **Global Hotkey** inside Settings (`Ctrl + ,`).
 
@@ -155,7 +155,7 @@ LaunchNow/
 
 1. **直接安装或绿色便携版（推荐）**：前往 [Releases 页面](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest) 下载：
    - **独立安装包**：`LaunchNow_Setup_1.0.2_x64.exe`（双击一键安装/覆盖升级）
-   - **绿色便携版**：`LaunchNow_Portable_1.0.2_x64.zip`（解压后直接运行 `LaunchNow\LaunchNow.exe`）
+   - **绿色便携版**：`LaunchNow_Portable_1.0.2_x64.zip`（解压后直接运行 `LaunchNow.exe`）
    两种包均已内置独立运行时，无需额外安装 .NET 或 Windows App Runtime。
 2. **源码编译与打包**：
    - 环境要求：Windows 10 (19041+) / Windows 11 (x64)、[.NET 10 SDK](https://dotnet.microsoft.com/)。

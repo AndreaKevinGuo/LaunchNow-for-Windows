@@ -1,11 +1,10 @@
-# One-click build script for LaunchNow for Windows release packages:
+﻿# One-click build script for LaunchNow for Windows release packages:
 # Produces BOTH:
 #   1. Standalone Installer : Release\LaunchNow_Setup_<Version>_x64.exe
 #   2. Portable ZIP         : Release\LaunchNow_Portable_<Version>_x64.zip
-#      Clean portable layout:
-#        LaunchNow\
-#          LaunchNow.exe   (lightweight top-level launcher with app icon)
-#          app\            (all internal WinUI / .NET runtime files)
+#      Clean portable layout (at ZIP root):
+#        LaunchNow.exe   (lightweight top-level launcher with app icon)
+#        app\            (all internal WinUI / .NET runtime files)
 param(
     [string]$Configuration = "Release"
 )
@@ -71,7 +70,7 @@ $cscPath = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $cscPath)) {
     throw "Built-in .NET Framework csc.exe not found at $cscPath"
 }
-$stubBuildDir = Join-Path $ProjectRoot "publish\portable-stub"
+$stubBuildDir = Join-Path $env:TEMP "LaunchNow_PortableStub"
 if (Test-Path $stubBuildDir) { Remove-Item $stubBuildDir -Recurse -Force }
 New-Item -ItemType Directory -Path $stubBuildDir -Force | Out-Null
 
@@ -93,9 +92,9 @@ Write-Host "==> Compiling clean Portable top-level launcher stub..." -Foreground
 & $cscPath /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$iconFile" "/out:$stubExe" $stubSource $stubAsmInfo
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed compiling PortableLauncher.cs with exit code $LASTEXITCODE" }
 
-# 2. Package Portable ZIP:
-#    LaunchNow/LaunchNow.exe  (single clean entry point at root!)
-#    LaunchNow/app/...        (all internal runtime & DLL files tucked cleanly inside)
+# 2. Package Portable ZIP (directly at ZIP root — no extra nested folder):
+#    LaunchNow.exe  (single clean entry point at root!)
+#    app/...        (all internal runtime & DLL files tucked cleanly inside)
 $PortableZipName = "LaunchNow_Portable_${AppVersion}_x64.zip"
 $PortableZipPath = Join-Path $OutputDir $PortableZipName
 Write-Host "==> Creating Portable ZIP ($PortableZipName)..." -ForegroundColor Cyan
@@ -109,13 +108,13 @@ try {
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $zip,
         $stubExe,
-        "LaunchNow/LaunchNow.exe",
+        "LaunchNow.exe",
         [System.IO.Compression.CompressionLevel]::Optimal
     ) | Out-Null
 
     foreach ($file in $unpackedFiles) {
         $rel = $file.FullName.Substring($publishRootFull.Length).TrimStart('\', '/')
-        $entryName = ("LaunchNow/app/" + ($rel -replace '\\', '/'))
+        $entryName = ("app/" + ($rel -replace '\\', '/'))
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $zip,
             $file.FullName,
@@ -126,6 +125,7 @@ try {
 }
 finally {
     $zip.Dispose()
+    if (Test-Path $stubBuildDir) { Remove-Item $stubBuildDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # 3. Compile Standalone Installer with Inno Setup 6
