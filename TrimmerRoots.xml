@@ -1,0 +1,10 @@
+<linker>
+  <!-- Preserve exact COM vtable slots on all [ComImport] Shell interop interfaces under IL trimming -->
+  <assembly fullname="LaunchNow">
+    <type fullname="LaunchNow.Native.ShellInterop/IShellItem" preserve="all" />
+    <type fullname="LaunchNow.Native.ShellInterop/IEnumShellItems" preserve="all" />
+    <type fullname="LaunchNow.Native.ShellInterop/IShellItemImageFactory" preserve="all" />
+    <type fullname="LaunchNow.Native.ShellInterop/IShellLinkW" preserve="all" />
+    <type fullname="LaunchNow.Native.ShellInterop/IPersistFile" preserve="all" />
+  </assembly>
+</linker>

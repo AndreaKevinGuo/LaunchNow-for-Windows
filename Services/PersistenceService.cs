@@ -2,22 +2,29 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using LaunchNow.Models;
 
 namespace LaunchNow.Services;
 
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(LayoutSnapshot))]
+[JsonSerializable(typeof(ExportBundle))]
+internal partial class LaunchNowJsonContext : JsonSerializerContext
+{
+}
+
 /// <summary>
 /// Atomic JSON persistence for settings, layout, and backup export/import in %LocalAppData%\LaunchNow.
+/// Uses System.Text.Json source generation for full IL-trimming compatibility and zero reflection overhead.
 /// </summary>
 public sealed class PersistenceService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     public string DataDirectory { get; }
     public string SettingsPath { get; }
     public string LayoutPath { get; }
@@ -42,7 +49,7 @@ public sealed class PersistenceService
             if (File.Exists(SettingsPath))
             {
                 string json = File.ReadAllText(SettingsPath);
-                var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                var loaded = JsonSerializer.Deserialize(json, LaunchNowJsonContext.Default.AppSettings);
                 if (loaded is not null)
                 {
                     return loaded;
@@ -59,7 +66,7 @@ public sealed class PersistenceService
 
     public void SaveSettings(AppSettings settings)
     {
-        AtomicWriteJson(SettingsPath, settings);
+        AtomicWriteJson(SettingsPath, settings, LaunchNowJsonContext.Default.AppSettings);
     }
 
     public LayoutSnapshot? LoadLayout()
@@ -69,7 +76,7 @@ public sealed class PersistenceService
             if (File.Exists(LayoutPath))
             {
                 string json = File.ReadAllText(LayoutPath);
-                return JsonSerializer.Deserialize<LayoutSnapshot>(json, JsonOptions);
+                return JsonSerializer.Deserialize(json, LaunchNowJsonContext.Default.LayoutSnapshot);
             }
         }
         catch
@@ -82,7 +89,7 @@ public sealed class PersistenceService
 
     public void SaveLayout(LayoutSnapshot snapshot)
     {
-        AtomicWriteJson(LayoutPath, snapshot);
+        AtomicWriteJson(LayoutPath, snapshot, LaunchNowJsonContext.Default.LayoutSnapshot);
     }
 
     public void ExportToFile(string filePath, AppSettings settings, LayoutSnapshot layout)
@@ -93,7 +100,7 @@ public sealed class PersistenceService
             Settings = settings.Clone(),
             Layout = layout
         };
-        AtomicWriteJson(filePath, bundle);
+        AtomicWriteJson(filePath, bundle, LaunchNowJsonContext.Default.ExportBundle);
     }
 
     public ExportBundle? ImportFromFile(string filePath)
@@ -102,7 +109,7 @@ public sealed class PersistenceService
         {
             if (!File.Exists(filePath)) return null;
             string json = File.ReadAllText(filePath);
-            var bundle = JsonSerializer.Deserialize<ExportBundle>(json, JsonOptions);
+            var bundle = JsonSerializer.Deserialize(json, LaunchNowJsonContext.Default.ExportBundle);
             if (bundle is null || bundle.Layout is null || bundle.Settings is null) return null;
             return bundle;
         }
@@ -112,7 +119,7 @@ public sealed class PersistenceService
         }
     }
 
-    private static void AtomicWriteJson<T>(string path, T value)
+    private static void AtomicWriteJson<T>(string path, T value, JsonTypeInfo<T> jsonTypeInfo)
     {
         try
         {
@@ -120,7 +127,7 @@ public sealed class PersistenceService
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
             string tempPath = path + ".tmp";
-            string json = JsonSerializer.Serialize(value, JsonOptions);
+            string json = JsonSerializer.Serialize(value, jsonTypeInfo);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, path, overwrite: true);
         }

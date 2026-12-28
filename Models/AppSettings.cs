@@ -5,7 +5,7 @@ using LaunchNow.Native;
 
 namespace LaunchNow.Models;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<BackdropStyle>))]
 public enum BackdropStyle
 {
     AcrylicThin,
@@ -14,7 +14,7 @@ public enum BackdropStyle
     MicaAlt
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<AppThemePreference>))]
 public enum AppThemePreference
 {
     System,
@@ -22,7 +22,7 @@ public enum AppThemePreference
     Light
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<AppLanguagePreference>))]
 public enum AppLanguagePreference
 {
     System,
@@ -30,7 +30,7 @@ public enum AppLanguagePreference
     En
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<HotkeyPreset>))]
 public enum HotkeyPreset
 {
     AltSpace,

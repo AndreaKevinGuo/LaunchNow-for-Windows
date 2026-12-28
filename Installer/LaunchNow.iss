@@ -1,4 +1,4 @@
-﻿; LaunchNow for Windows v1.0.1 — Inno Setup 6 Installer Script
+﻿; LaunchNow for Windows v1.0.2 — Inno Setup 6 Installer Script
 ; Builds a standalone, self-contained, bilingual (简体中文 / English) Windows x64 installer.
 
 #ifndef SourceDir
@@ -10,7 +10,9 @@
 #endif
 
 #define MyAppName "LaunchNow"
-#define MyAppVersion "1.0.1"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.2"
+#endif
 #define MyAppPublisher "Kevin Guo"
 #define MyAppURL "https://github.com/AndreaKevinGuo/LaunchNow-for-Windows"
 #define MyAppExeName "LaunchNow.exe"
@@ -37,9 +39,9 @@ OutputBaseFilename=LaunchNow_Setup_{#MyAppVersion}_x64
 SetupIconFile=..\Assets\LaunchNow.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=1.0.1.0
+VersionInfoProductVersion={#MyAppVersion}.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=LaunchNow for Windows Installer
 WizardStyle=modern
@@ -65,6 +67,28 @@ english.LaunchAfterInstall=Launch LaunchNow now
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:AutoStartTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: checkedonce
+
+[InstallDelete]
+; Clean up stale unused AI/ML/Search/Widgets/trimmed BCL DLLs when upgrading from older versions (e.g. v1.0.0)
+Type: files; Name: "{app}\onnxruntime*.dll"
+Type: files; Name: "{app}\DirectML.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI*.dll"
+Type: files; Name: "{app}\Microsoft.Windows.Search*.dll"
+Type: files; Name: "{app}\Microsoft.Asg.*.dll"
+Type: files; Name: "{app}\Microsoft.Windows.Widgets*.dll"
+Type: files; Name: "{app}\PerceptiveStreaming.dll"
+Type: files; Name: "{app}\workloads*.json"
+Type: files; Name: "{app}\createdump.exe"
+Type: files; Name: "{app}\mscordaccore*.dll"
+Type: files; Name: "{app}\mscordbi.dll"
+Type: files; Name: "{app}\Microsoft.DiaSymReader*.dll"
+Type: files; Name: "{app}\System.*.dll"
+Type: files; Name: "{app}\Microsoft.CSharp.dll"
+Type: files; Name: "{app}\Microsoft.VisualBasic*.dll"
+Type: files; Name: "{app}\Microsoft.Win32.*.dll"
+Type: files; Name: "{app}\mscorlib.dll"
+Type: files; Name: "{app}\netstandard.dll"
+Type: files; Name: "{app}\WindowsBase.dll"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

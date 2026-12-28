@@ -15,7 +15,7 @@ namespace LaunchNow.Views;
 /// Ultra-lightweight code-constructed tile for a Launchpad App or 2x2 live-preview Folder,
 /// with subtle GPU-accelerated per-icon ambient DropShadow for clean tactile depth.
 /// </summary>
-public sealed class LaunchpadTileControl : Grid
+public sealed partial class LaunchpadTileControl : Grid
 {
     private readonly Border _selectionBackdrop;
     private readonly Grid _springHoverRingHost;

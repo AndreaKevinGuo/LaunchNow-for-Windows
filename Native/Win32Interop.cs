@@ -629,7 +629,7 @@ internal static class Win32Interop
     [DllImport("CoreMessaging.dll")]
     public static extern int CreateDispatcherQueueController(
         [In] DispatcherQueueOptions options,
-        [In, Out, MarshalAs(UnmanagedType.IUnknown)] ref object? dispatcherQueueController);
+        out nint dispatcherQueueController);
 
     // Helpers
     public static bool IsAltKeyDown() => (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;

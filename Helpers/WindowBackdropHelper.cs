@@ -21,7 +21,7 @@ namespace LaunchNow.Helpers;
 /// 2. Detaching SystemBackdropElement orphans ContentExternalBackdropLink for GC finalizer release
 ///    on the wrong thread (RPC_E_WRONG_THREAD -> Microsoft.UI.Input.dll 0xC0000409 fail-fast).
 /// </summary>
-public sealed class AdaptiveSystemBackdrop : SystemBackdrop
+public sealed partial class AdaptiveSystemBackdrop : SystemBackdrop
 {
     private enum BackdropRenderMode
     {
@@ -254,7 +254,7 @@ public sealed class WindowBackdropHelper : IDisposable
     private readonly SystemBackdropElement _backdropElement;
     private readonly AdaptiveSystemBackdrop _windowBackdrop;
     private readonly AdaptiveSystemBackdrop _elementBackdrop;
-    private object? _dispatcherQueueController;
+    private nint _dispatcherQueueController;
     private bool _backdropsAttached;
     private bool? _activeIsFullscreen;
     private bool _disposed;
@@ -359,7 +359,7 @@ public sealed class WindowBackdropHelper : IDisposable
     private void EnsureWindowsSystemDispatcherQueueController()
     {
         if (Windows.System.DispatcherQueue.GetForCurrentThread() is not null) return;
-        if (_dispatcherQueueController is not null) return;
+        if (_dispatcherQueueController != nint.Zero) return;
 
         var options = new Win32Interop.DispatcherQueueOptions
         {
@@ -367,7 +367,7 @@ public sealed class WindowBackdropHelper : IDisposable
             threadType = 2,
             apartmentType = 2
         };
-        _ = Win32Interop.CreateDispatcherQueueController(options, ref _dispatcherQueueController);
+        _ = Win32Interop.CreateDispatcherQueueController(options, out _dispatcherQueueController);
     }
 
     public void Dispose()
