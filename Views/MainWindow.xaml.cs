@@ -53,6 +53,9 @@ public sealed partial class MainWindow : Window
     private bool _isHiding;
     private bool _isAnimatingTransition;
     private int _transitionGeneration;
+    private bool _waitingForShowFirstFrame;
+    private EventHandler<object>? _showFirstFrameHandler;
+    private DispatcherTimer? _showFirstFrameFallbackTimer;
     private bool _backdropDirty = true;
     private bool _suspendAutoHide;
     private bool _isQuitting;
@@ -105,18 +108,21 @@ public sealed partial class MainWindow : Window
         Win32Interop.SetWindowSubclass(_hwnd, _subclassProc, SubclassId, 0);
         _scrollController.RegisterRawInput(_hwnd);
 
-        _idleMemoryTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
+        _idleMemoryTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
         _idleMemoryTrimTimer.Tick += (_, _) =>
         {
             _idleMemoryTrimTimer.Stop();
             if (!_isShown && !_isQuitting)
             {
-                // Keep Page 0 tiles & bitmaps warm (~1 MB) so reopening LaunchNow has zero rebuild stutter,
-                // while releasing off-screen pages and excess memory after 45s idle.
-                var keepPaths = Launchpad.UnloadOffscreenPagesForBackground();
-                _store.IconCache.TrimMemoryCache(keepPaths);
-                GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
-                Win32Interop.TrimWorkingSet();
+                // Keep Pages 0 & 1 tiles and bitmaps warm so reopening LaunchNow and swiping to page 2
+                // stay instant with zero rebuild stutter. Never call K32EmptyWorkingSet here: purging the
+                // working set forces thousands of page faults on the next wake-up and stalls animations.
+                var (keepPaths, evictedPages) = Launchpad.UnloadOffscreenPagesForBackground();
+                int evictedBitmaps = _store.IconCache.TrimMemoryCache(keepPaths);
+                if (evictedPages > 0 || evictedBitmaps > 0)
+                {
+                    GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+                }
             }
         };
 
@@ -908,17 +914,35 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void CancelPendingShowAnimationStart()
+    {
+        if (_showFirstFrameHandler is not null)
+        {
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= _showFirstFrameHandler;
+            _showFirstFrameHandler = null;
+        }
+        if (_showFirstFrameFallbackTimer is not null)
+        {
+            _showFirstFrameFallbackTimer.Stop();
+            _showFirstFrameFallbackTimer = null;
+        }
+        _waitingForShowFirstFrame = false;
+    }
+
     public void ShowLaunchpad()
     {
         if (_isQuitting) return;
         if (_isShown && !_isHiding && Win32Interop.IsWindowVisible(_hwnd)) return;
 
         int gen = ++_transitionGeneration;
+        CancelPendingShowAnimationStart();
         ClearTaskbarAutoHideLatch();
         _suppressNextTrayClickShow = false;
         StopForegroundTracking();
         _idleMemoryTrimTimer.Stop();
         _deactivationCheckTimer.Stop();
+
+        bool wasAlreadyVisible = _isHiding && Win32Interop.IsWindowVisible(_hwnd);
 
         if (_backdropDirty)
         {
@@ -935,11 +959,15 @@ public sealed partial class MainWindow : Window
         _foregroundHwndAtShow = Win32Interop.GetForegroundWindow();
         _hasEverHeldForegroundThisShow = false;
 
-        // Pre-position RootHost at Opacity=0 + start scale BEFORE revealing the window (eliminates 1-frame flash!)
-        CompositionAnimator.PrepareWindowShowStart(RootHost, _store.Settings.IsFullscreenMode);
+        if (!wasAlreadyVisible)
+        {
+            // Pre-position RootHost at Opacity=0 + start scale BEFORE revealing the window (eliminates 1-frame flash!)
+            CompositionAnimator.PrepareWindowShowStart(RootHost, _store.Settings.IsFullscreenMode);
 
-        // Reveal via native AppWindow.Show + Activate LAST so WinUI 3 InputSite & Windows TSF Chinese IME attach cleanly!
-        _appWindow.Show(true);
+            // Reveal via native AppWindow.Show + Activate LAST so WinUI 3 InputSite & Windows TSF Chinese IME attach cleanly!
+            _appWindow.Show(true);
+        }
+
         if (Win32Interop.GetForegroundWindow() != _hwnd)
         {
             Win32Interop.ForceForegroundWindow(_hwnd);
@@ -954,14 +982,48 @@ public sealed partial class MainWindow : Window
         Launchpad.OnWindowShown();
         StartForegroundTracking();
 
-        CompositionAnimator.AnimateWindowShow(RootHost, _store.Settings.IsFullscreenMode, () =>
+        void StartShowAnimation()
         {
             if (_transitionGeneration != gen) return;
-            _isAnimatingTransition = false;
-            Launchpad.OnWindowShowAnimationCompleted();
-            // Catch any switch-to-other-app that happened while show animation was playing!
-            CheckDeactivationAndAutoHide();
-        });
+            CancelPendingShowAnimationStart();
+            CompositionAnimator.AnimateWindowShow(
+                RootHost,
+                _store.Settings.IsFullscreenMode,
+                onCompleted: () =>
+                {
+                    if (_transitionGeneration != gen) return;
+                    _isAnimatingTransition = false;
+                    Launchpad.OnWindowShowAnimationCompleted();
+                    // Catch any switch-to-other-app that happened while show animation was playing!
+                    CheckDeactivationAndAutoHide();
+                },
+                fromCurrentPose: wasAlreadyVisible);
+        }
+
+        if (wasAlreadyVisible)
+        {
+            // Interrupting a hide animation: reverse smoothly from current pose immediately with zero blink.
+            StartShowAnimation();
+            return;
+        }
+
+        // Wait 1 compositor frame after reveal so DWM allocates/warms the swap chain and Acrylic surface
+        // while RootHost is still at Opacity=0; then the show animation plays all frames smoothly from t=0.
+        _waitingForShowFirstFrame = true;
+        _showFirstFrameHandler = (_, _) =>
+        {
+            if (!_waitingForShowFirstFrame) return;
+            StartShowAnimation();
+        };
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += _showFirstFrameHandler;
+
+        _showFirstFrameFallbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
+        _showFirstFrameFallbackTimer.Tick += (_, _) =>
+        {
+            if (!_waitingForShowFirstFrame) return;
+            StartShowAnimation();
+        };
+        _showFirstFrameFallbackTimer.Start();
     }
 
     public void HideLaunchpad(bool animate)
@@ -969,6 +1031,7 @@ public sealed partial class MainWindow : Window
         if (!_isShown || _isHiding || _isQuitting) return;
 
         int gen = ++_transitionGeneration;
+        CancelPendingShowAnimationStart();
         _isHiding = true;
         _deactivationCheckTimer.Stop();
 
@@ -1009,13 +1072,15 @@ public sealed partial class MainWindow : Window
     private void FinalizeHidden(int generation)
     {
         if (_transitionGeneration != generation) return;
+        CancelPendingShowAnimationStart();
         StopForegroundTracking();
         _isAnimatingTransition = false;
         _isHiding = false;
         _isShown = false;
-        Launchpad.OnWindowHidden();
         _appWindow.Hide();
-        CompositionAnimator.ResetVisualImmediate(RootHost);
+        Launchpad.OnWindowHidden();
+        // Pre-commit the next show's starting pose while hidden so DWM never flashes the last visible frame.
+        CompositionAnimator.PrepareWindowShowStart(RootHost, _store.Settings.IsFullscreenMode);
         _idleMemoryTrimTimer.Stop();
         _idleMemoryTrimTimer.Start();
     }
@@ -1118,7 +1183,6 @@ public sealed partial class MainWindow : Window
     {
         if (args.DidSizeChange && !_store.Settings.IsFullscreenMode)
         {
-            _modeHelper.UpdateWindowRoundedMask(isFullscreen: false);
             if (_isShown && !_isAnimatingTransition)
             {
                 SaveCurrentWindowedSizeIfApplicable();
@@ -1175,6 +1239,7 @@ public sealed partial class MainWindow : Window
         if (_isQuitting) return;
         _isQuitting = true;
 
+        CancelPendingShowAnimationStart();
         StopForegroundTracking();
         _idleMemoryTrimTimer.Stop();
         _deactivationCheckTimer.Stop();

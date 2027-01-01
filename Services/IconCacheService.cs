@@ -124,7 +124,7 @@ public sealed class IconCacheService
     /// </summary>
     public BitmapImage? GetOrCreateBitmap(string? pngPath)
     {
-        if (string.IsNullOrEmpty(pngPath) || !File.Exists(pngPath))
+        if (string.IsNullOrEmpty(pngPath))
         {
             return null;
         }
@@ -132,6 +132,11 @@ public sealed class IconCacheService
         if (_bitmapCache.TryGetValue(pngPath, out var existing))
         {
             return existing;
+        }
+
+        if (!File.Exists(pngPath))
+        {
+            return null;
         }
 
         try
@@ -180,15 +185,16 @@ public sealed class IconCacheService
     }
 
     /// <summary>
-    /// Clears in-memory BitmapImage references when hidden for an extended period to reduce RAM footprint.
-    /// Disk PNGs remain intact for instant reload on reopen.
+    /// Clears in-memory BitmapImage references beyond keepPaths when hidden for an extended period.
+    /// Returns the number of evicted entries. Disk PNGs remain intact for instant reload on reopen.
     /// </summary>
-    public void TrimMemoryCache(HashSet<string>? keepPaths = null)
+    public int TrimMemoryCache(HashSet<string>? keepPaths = null)
     {
         if (keepPaths is null || keepPaths.Count == 0)
         {
+            int count = _bitmapCache.Count;
             _bitmapCache.Clear();
-            return;
+            return count;
         }
 
         var toRemove = new List<string>();
@@ -197,5 +203,6 @@ public sealed class IconCacheService
             if (!keepPaths.Contains(key)) toRemove.Add(key);
         }
         foreach (var key in toRemove) _bitmapCache.Remove(key);
+        return toRemove.Count;
     }
 }

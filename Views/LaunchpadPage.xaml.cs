@@ -28,6 +28,7 @@ public sealed partial class LaunchpadPage : UserControl
     private readonly List<Canvas> _pageCanvases = [];
     private readonly HashSet<int> _realizedPages = [];
     private readonly List<LaunchpadTileControl> _activeTiles = [];
+    private bool _suppressPageChangeAnimation;
     private bool _unloadedForBackground;
     private DropShadow? _searchBarShadow;
 
@@ -229,18 +230,18 @@ public sealed partial class LaunchpadPage : UserControl
     }
 
     /// <summary>
-    /// Unloads only off-screen pages (page != 0) while keeping Page 0 tiles & bitmaps warm in RAM
-    /// (~1 MB), making every subsequent window open instant and silky smooth.
+    /// Unloads only deep off-screen pages (page &gt; 1) while keeping Pages 0 &amp; 1 tiles and bitmaps
+    /// warm in RAM so reopening LaunchNow and swiping to page 2 stay instant without rebuild stutter.
     /// </summary>
-    public HashSet<string> UnloadOffscreenPagesForBackground()
+    public (HashSet<string> KeepIconPaths, int EvictedPages) UnloadOffscreenPagesForBackground()
     {
         var keepIconPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (_isDragging || _store is null) return keepIconPaths;
+        if (_isDragging || _store is null) return (keepIconPaths, 0);
 
         var toEvict = new List<int>();
         foreach (int p in _realizedPages)
         {
-            if (p != 0) toEvict.Add(p);
+            if (p > 1) toEvict.Add(p);
         }
         foreach (int p in toEvict)
         {
@@ -256,26 +257,30 @@ public sealed partial class LaunchpadPage : UserControl
             _realizedPages.Remove(p);
         }
 
-        var page0 = _store.GetPageSlice(0);
-        foreach (var item in page0)
+        int warmPageLimit = Math.Min(1, Math.Max(0, _pageCanvases.Count - 1));
+        for (int p = 0; p <= warmPageLimit; p++)
         {
-            if (item.IsApp && !string.IsNullOrEmpty(item.App?.CachedIconPath))
+            var slice = _store.GetPageSlice(p);
+            foreach (var item in slice)
             {
-                keepIconPaths.Add(item.App.CachedIconPath);
-            }
-            else if (item.IsFolder && item.Folder is not null)
-            {
-                int n = Math.Min(4, item.Folder.Apps.Count);
-                for (int i = 0; i < n; i++)
+                if (item.IsApp && !string.IsNullOrEmpty(item.App?.CachedIconPath))
                 {
-                    if (!string.IsNullOrEmpty(item.Folder.Apps[i].CachedIconPath))
+                    keepIconPaths.Add(item.App.CachedIconPath);
+                }
+                else if (item.IsFolder && item.Folder is not null)
+                {
+                    int n = Math.Min(4, item.Folder.Apps.Count);
+                    for (int i = 0; i < n; i++)
                     {
-                        keepIconPaths.Add(item.Folder.Apps[i].CachedIconPath!);
+                        if (!string.IsNullOrEmpty(item.Folder.Apps[i].CachedIconPath))
+                        {
+                            keepIconPaths.Add(item.Folder.Apps[i].CachedIconPath!);
+                        }
                     }
                 }
             }
         }
-        return keepIconPaths;
+        return (keepIconPaths, toEvict.Count);
     }
 
     public void OnWindowHidden()
@@ -295,12 +300,24 @@ public sealed partial class LaunchpadPage : UserControl
 
         if (_store is not null)
         {
-            if (!string.IsNullOrEmpty(_store.SearchText))
+            _suppressPageChangeAnimation = true;
+            try
             {
-                SearchBox.Text = string.Empty;
-                _store.SearchText = string.Empty;
+                if (!string.IsNullOrEmpty(SearchBox.Text))
+                {
+                    SearchBox.Text = string.Empty;
+                }
+                if (!string.IsNullOrEmpty(_store.SearchText))
+                {
+                    _store.SearchText = string.Empty;
+                }
+                _store.CurrentPage = 0;
             }
-            _store.CurrentPage = 0;
+            finally
+            {
+                _suppressPageChangeAnimation = false;
+            }
+            EnsurePageRealized(0);
         }
         PositionPagesStrip(animate: false);
     }
@@ -753,6 +770,11 @@ public sealed partial class LaunchpadPage : UserControl
     private void OnStoreCurrentPageChanged(int _)
     {
         UpdatePageDotsVisual();
+        if (_suppressPageChangeAnimation)
+        {
+            PositionPagesStrip(animate: false);
+            return;
+        }
         // Zero-rebuild smooth slide: defer neighbor page construction until after GPU slide settles!
         PositionPagesStrip(animate: true, onCompleted: EnsureAdjacentPagesRealized);
     }
@@ -768,10 +790,14 @@ public sealed partial class LaunchpadPage : UserControl
 
     private void GridViewport_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+
+        bool sizeChanged = Math.Abs(e.NewSize.Width - _viewportWidth) >= 0.5
+            || Math.Abs(e.NewSize.Height - _viewportHeight) >= 0.5;
+        if (!sizeChanged && _pageCanvases.Count > 0) return;
+
         _viewportWidth = e.NewSize.Width;
         _viewportHeight = e.NewSize.Height;
-
-        if (_viewportWidth <= 0 || _viewportHeight <= 0) return;
 
         PagesClipHost.Clip = new RectangleGeometry
         {

@@ -1,4 +1,4 @@
-﻿; LaunchNow for Windows v1.0.2 — Inno Setup 6 Installer Script
+﻿; LaunchNow for Windows v1.0.3 — Inno Setup 6 Installer Script
 ; Builds a standalone, self-contained, bilingual (简体中文 / English) Windows x64 installer.
 
 #ifndef SourceDir
@@ -11,7 +11,7 @@
 
 #define MyAppName "LaunchNow"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.2"
+  #define MyAppVersion "1.0.3"
 #endif
 #define MyAppPublisher "Kevin Guo"
 #define MyAppURL "https://github.com/AndreaKevinGuo/LaunchNow-for-Windows"

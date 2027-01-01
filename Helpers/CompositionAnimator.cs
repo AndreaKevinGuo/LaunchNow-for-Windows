@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
@@ -17,6 +18,7 @@ namespace LaunchNow.Helpers;
 public static class CompositionAnimator
 {
     private static readonly HashSet<CompositionScopedBatch> ActiveBatches = [];
+    private static readonly ConditionalWeakTable<Compositor, Dictionary<(int W, int H, int R), CompositionSurfaceBrush>> RoundedMaskCaches = [];
     private static readonly UISettings UiSettings = new();
 
     public static bool ReduceMotion => !UiSettings.AnimationsEnabled;
@@ -101,7 +103,11 @@ public static class CompositionAnimator
         visual.Properties.InsertVector3("Translation", isFullscreen ? Vector3.Zero : new Vector3(0f, 12f, 0f));
     }
 
-    public static void AnimateWindowShow(FrameworkElement root, bool isFullscreen, Action? onCompleted = null)
+    public static void AnimateWindowShow(
+        FrameworkElement root,
+        bool isFullscreen,
+        Action? onCompleted = null,
+        bool fromCurrentPose = false)
     {
         EnableTranslation(root);
         var visual = ElementCompositionPreview.GetElementVisual(root);
@@ -119,13 +125,16 @@ public static class CompositionAnimator
         var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
 
         var opacityAnim = compositor.CreateScalarKeyFrameAnimation();
-        opacityAnim.InsertKeyFrame(0f, 0f);
+        if (!fromCurrentPose) opacityAnim.InsertKeyFrame(0f, 0f);
         opacityAnim.InsertKeyFrame(1f, 1f, opacityEase);
         opacityAnim.Duration = TimeSpan.FromMilliseconds(opacityMs);
 
         var scaleAnim = compositor.CreateVector3KeyFrameAnimation();
-        float startScale = isFullscreen ? 1.07f : 0.95f;
-        scaleAnim.InsertKeyFrame(0f, new Vector3(startScale, startScale, 1f));
+        if (!fromCurrentPose)
+        {
+            float startScale = isFullscreen ? 1.07f : 0.95f;
+            scaleAnim.InsertKeyFrame(0f, new Vector3(startScale, startScale, 1f));
+        }
         scaleAnim.InsertKeyFrame(1f, Vector3.One, easeOut);
         scaleAnim.Duration = duration;
 
@@ -135,12 +144,12 @@ public static class CompositionAnimator
         if (!isFullscreen)
         {
             var transAnim = compositor.CreateVector3KeyFrameAnimation();
-            transAnim.InsertKeyFrame(0f, new Vector3(0f, 12f, 0f));
+            if (!fromCurrentPose) transAnim.InsertKeyFrame(0f, new Vector3(0f, 12f, 0f));
             transAnim.InsertKeyFrame(1f, Vector3.Zero, easeOut);
             transAnim.Duration = duration;
             visual.StartAnimation("Translation", transAnim);
         }
-        else
+        else if (!fromCurrentPose)
         {
             visual.Properties.InsertVector3("Translation", Vector3.Zero);
         }
@@ -613,6 +622,7 @@ public static class CompositionAnimator
 
     /// <summary>
     /// Attaches a subtle GPU-accelerated rounded-rectangle DropShadow onto shadowHost (for Folder tiles & Search pill).
+    /// Shares cached VisualSurface masks across identically sized tiles to avoid redundant offscreen GPU textures.
     /// </summary>
     public static DropShadow AttachRoundedRectShadow(
         FrameworkElement shadowHost,
@@ -622,42 +632,80 @@ public static class CompositionAnimator
         float opacity)
     {
         var compositor = ElementCompositionPreview.GetElementVisual(shadowHost).Compositor;
-
-        var geom = compositor.CreateRoundedRectangleGeometry();
-        geom.CornerRadius = new Vector2(cornerRadius, cornerRadius);
-        var spriteShape = compositor.CreateSpriteShape(geom);
-        spriteShape.FillBrush = compositor.CreateColorBrush(Microsoft.UI.Colors.White);
-
-        var shapeVisual = compositor.CreateShapeVisual();
-        shapeVisual.Shapes.Add(spriteShape);
-
-        var visualSurface = compositor.CreateVisualSurface();
-        visualSurface.SourceVisual = shapeVisual;
-
-        var maskBrush = compositor.CreateSurfaceBrush(visualSurface);
+        var maskCache = RoundedMaskCaches.GetOrCreateValue(compositor);
 
         var shadow = compositor.CreateDropShadow();
         shadow.Color = Microsoft.UI.Colors.Black;
         shadow.BlurRadius = blurRadius;
         shadow.Offset = new Vector3(0f, offsetY, 0f);
         shadow.Opacity = opacity;
-        shadow.Mask = maskBrush;
 
         var sprite = compositor.CreateSpriteVisual();
         sprite.Shadow = shadow;
+
+        CompositionRoundedRectangleGeometry? localGeom = null;
+        ShapeVisual? localShapeVisual = null;
+        CompositionVisualSurface? localVisualSurface = null;
+        CompositionSurfaceBrush? localMaskBrush = null;
 
         void SyncSize()
         {
             float w = (float)shadowHost.ActualWidth;
             float h = (float)shadowHost.ActualHeight;
-            if (w > 0 && h > 0)
+            if (w <= 0 || h <= 0) return;
+
+            var sz = new Vector2(w, h);
+            sprite.Size = sz;
+
+            var key = ((int)Math.Round(w * 2f), (int)Math.Round(h * 2f), (int)Math.Round(cornerRadius * 2f));
+            if (maskCache.TryGetValue(key, out var cachedMask))
             {
-                var sz = new Vector2(w, h);
-                geom.Size = sz;
-                shapeVisual.Size = sz;
-                visualSurface.SourceSize = sz;
-                sprite.Size = sz;
+                shadow.Mask = cachedMask;
+                return;
             }
+
+            if (maskCache.Count < 32)
+            {
+                var geom = compositor.CreateRoundedRectangleGeometry();
+                geom.Size = sz;
+                geom.CornerRadius = new Vector2(cornerRadius, cornerRadius);
+                var spriteShape = compositor.CreateSpriteShape(geom);
+                spriteShape.FillBrush = compositor.CreateColorBrush(Microsoft.UI.Colors.White);
+
+                var shapeVisual = compositor.CreateShapeVisual();
+                shapeVisual.Size = sz;
+                shapeVisual.Shapes.Add(spriteShape);
+
+                var visualSurface = compositor.CreateVisualSurface();
+                visualSurface.SourceVisual = shapeVisual;
+                visualSurface.SourceSize = sz;
+
+                var maskBrush = compositor.CreateSurfaceBrush(visualSurface);
+                maskCache[key] = maskBrush;
+                shadow.Mask = maskBrush;
+                return;
+            }
+
+            if (localMaskBrush is null)
+            {
+                localGeom = compositor.CreateRoundedRectangleGeometry();
+                localGeom.CornerRadius = new Vector2(cornerRadius, cornerRadius);
+                var spriteShape = compositor.CreateSpriteShape(localGeom);
+                spriteShape.FillBrush = compositor.CreateColorBrush(Microsoft.UI.Colors.White);
+
+                localShapeVisual = compositor.CreateShapeVisual();
+                localShapeVisual.Shapes.Add(spriteShape);
+
+                localVisualSurface = compositor.CreateVisualSurface();
+                localVisualSurface.SourceVisual = localShapeVisual;
+
+                localMaskBrush = compositor.CreateSurfaceBrush(localVisualSurface);
+            }
+
+            localGeom!.Size = sz;
+            localShapeVisual!.Size = sz;
+            localVisualSurface!.SourceSize = sz;
+            shadow.Mask = localMaskBrush;
         }
 
         SyncSize();

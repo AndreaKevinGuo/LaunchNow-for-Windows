@@ -15,12 +15,19 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Dismiss Explorer's IDC_APPSTARTING ("Working in Background") cursor as early as possible.
+        Win32Interop.DismissAppStartingCursor(forceGetMessageExit: false);
+
         using var mutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool isFirstInstance);
         if (!isFirstInstance)
         {
-            if (args.Length > 0 && Array.Exists(args, a => a.Equals("--background", StringComparison.OrdinalIgnoreCase)))
+            for (int i = 0; i < args.Length; i++)
             {
-                return;
+                if (string.Equals(args[i], "--background", StringComparison.OrdinalIgnoreCase))
+                {
+                    Win32Interop.DismissAppStartingCursor(forceGetMessageExit: true);
+                    return;
+                }
             }
 
             // Running instance already exists: send our exact kernel creation timestamp so the primary
@@ -34,11 +41,10 @@ public static class Program
                 if (ipcHwnd != nint.Zero)
                 {
                     _ = Win32Interop.GetWindowThreadProcessId(ipcHwnd, out uint targetPid);
-                    if (targetPid != 0)
+                    if (targetPid == 0 || !Win32Interop.AllowSetForegroundWindow((int)targetPid))
                     {
-                        Win32Interop.AllowSetForegroundWindow((int)targetPid);
+                        Win32Interop.AllowSetForegroundWindow(-1);
                     }
-                    Win32Interop.AllowSetForegroundWindow(-1);
                     Win32Interop.PostMessageW(ipcHwnd, toggleMsg, new nuint(1), (nint)spawnTick64);
                 }
                 else
@@ -47,6 +53,7 @@ public static class Program
                     Win32Interop.PostMessageW(Win32Interop.HWND_BROADCAST, toggleMsg, new nuint(1), (nint)spawnTick64);
                 }
             }
+            Win32Interop.DismissAppStartingCursor(forceGetMessageExit: true);
             return;
         }
 

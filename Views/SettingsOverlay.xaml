@@ -45,7 +45,7 @@
                             Padding="7,2"
                             Background="{ThemeResource LaunchNowModalCardBrush}"
                             VerticalAlignment="Center">
-                            <TextBlock Text="v1.0.2" FontSize="11" Foreground="{ThemeResource LaunchNowTextSecondaryBrush}" />
+                            <TextBlock Text="v1.0.3" FontSize="11" Foreground="{ThemeResource LaunchNowTextSecondaryBrush}" />
                         </Border>
                     </StackPanel>
 

@@ -94,20 +94,40 @@ public sealed class WindowModeHelper
             ? Win32Interop.GetMonitorInfoAtCursor()
             : Win32Interop.GetMonitorInfoForWindow(_hwnd);
 
+        bool modeChanged = _lastGeometryFullscreen != isFullscreen;
         _lastGeometryMonitor = targetMon;
         _lastGeometryFullscreen = isFullscreen;
 
-        Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
-        Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
-        Win32Interop.ExtendFrameIntoEntireClientArea(_hwnd);
-
         if (isFullscreen)
         {
-            Win32Interop.SetRoundedRegion(_hwnd, 0, 0, 0);
             var rc = monInfo.rcMonitor;
+            bool presenterChanged = _appWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen;
 
-            if (_appWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+            if (modeChanged || presenterChanged)
             {
+                Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
+                Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
+                Win32Interop.ExtendFrameIntoEntireClientArea(_hwnd);
+                Win32Interop.SetRoundedRegion(_hwnd, 0, 0, 0);
+
+                if (presenterChanged)
+                {
+                    Win32Interop.SetWindowPos(
+                        _hwnd,
+                        Win32Interop.HWND_TOPMOST,
+                        rc.Left,
+                        rc.Top,
+                        rc.Width,
+                        rc.Height,
+                        Win32Interop.SWP_FRAMECHANGED | Win32Interop.SWP_NOACTIVATE);
+                    _appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+                }
+
+                // Re-assert zero border/frame AFTER SetPresenter(FullScreen) so Windows 11 never draws a 1px edge!
+                Win32Interop.StripFullscreenBorderStyles(_hwnd);
+                Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
+                Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
+                Win32Interop.ExtendFrameIntoEntireClientArea(_hwnd);
                 Win32Interop.SetWindowPos(
                     _hwnd,
                     Win32Interop.HWND_TOPMOST,
@@ -116,45 +136,46 @@ public sealed class WindowModeHelper
                     rc.Width,
                     rc.Height,
                     Win32Interop.SWP_FRAMECHANGED | Win32Interop.SWP_NOACTIVATE);
-                _appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             }
-
-            // Re-assert zero border/frame AFTER SetPresenter(FullScreen) so Windows 11 never draws a 1px edge!
-            Win32Interop.StripFullscreenBorderStyles(_hwnd);
-            Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
-            Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
-            Win32Interop.ExtendFrameIntoEntireClientArea(_hwnd);
-            Win32Interop.SetWindowPos(
-                _hwnd,
-                Win32Interop.HWND_TOPMOST,
-                rc.Left,
-                rc.Top,
-                rc.Width,
-                rc.Height,
-                Win32Interop.SWP_FRAMECHANGED | Win32Interop.SWP_NOACTIVATE);
+            else
+            {
+                // Same mode, moved across monitors: skip redundant SWP_FRAMECHANGED / DWM resets.
+                Win32Interop.SetWindowPos(
+                    _hwnd,
+                    Win32Interop.HWND_TOPMOST,
+                    rc.Left,
+                    rc.Top,
+                    rc.Width,
+                    rc.Height,
+                    Win32Interop.SWP_NOACTIVATE);
+            }
         }
         else
         {
-            if (_appWindow.Presenter.Kind != AppWindowPresenterKind.Overlapped)
+            bool presenterChanged = _appWindow.Presenter.Kind != AppWindowPresenterKind.Overlapped;
+            if (modeChanged || presenterChanged)
             {
-                _appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-            }
+                if (presenterChanged)
+                {
+                    _appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+                }
 
-            if (_appWindow.Presenter is OverlappedPresenter presenter)
-            {
-                presenter.SetBorderAndTitleBar(false, false);
-                presenter.IsMaximizable = false;
-                presenter.IsMinimizable = false;
-                presenter.IsResizable = true;
-                presenter.IsAlwaysOnTop = true;
-            }
+                if (_appWindow.Presenter is OverlappedPresenter presenter)
+                {
+                    presenter.SetBorderAndTitleBar(false, false);
+                    presenter.IsMaximizable = false;
+                    presenter.IsMinimizable = false;
+                    presenter.IsResizable = true;
+                    presenter.IsAlwaysOnTop = true;
+                }
 
-            // Re-assert zero OS frame/caption border & true DWM transparency so our 28px SystemBackdropElement owns the curve!
-            Win32Interop.StripWindowedNonClientCaptionStyles(_hwnd);
-            Win32Interop.SetRoundedRegion(_hwnd, 0, 0, 0);
-            Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
-            Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
-            Win32Interop.EnableTrueWindowTransparency(_hwnd, enable: true);
+                // Re-assert zero OS frame/caption border & true DWM transparency so our 28px SystemBackdropElement owns the curve!
+                Win32Interop.StripWindowedNonClientCaptionStyles(_hwnd);
+                Win32Interop.SetRoundedRegion(_hwnd, 0, 0, 0);
+                Win32Interop.SetCornerPreference(_hwnd, Win32Interop.DWMWCP_DONOTROUND);
+                Win32Interop.SetBorderColor(_hwnd, Win32Interop.DWMWA_COLOR_NONE);
+                Win32Interop.EnableTrueWindowTransparency(_hwnd, enable: true);
+            }
 
             var work = monInfo.rcWork;
             double scale = GetDpiScale();
@@ -189,6 +210,12 @@ public sealed class WindowModeHelper
             int x = work.Left + (work.Width - targetW) / 2;
             int y = work.Top + (work.Height - targetH) / 2;
 
+            uint swpFlags = Win32Interop.SWP_NOACTIVATE;
+            if (modeChanged || presenterChanged)
+            {
+                swpFlags |= Win32Interop.SWP_FRAMECHANGED;
+            }
+
             Win32Interop.SetWindowPos(
                 _hwnd,
                 Win32Interop.HWND_TOPMOST,
@@ -196,9 +223,7 @@ public sealed class WindowModeHelper
                 y,
                 targetW,
                 targetH,
-                Win32Interop.SWP_FRAMECHANGED | Win32Interop.SWP_NOACTIVATE);
-
-            UpdateWindowRoundedMask(isFullscreen: false);
+                swpFlags);
         }
     }
 

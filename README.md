@@ -55,7 +55,7 @@
   - **Taskbar & System Tray Toggle**: Pin `LaunchNow` to the Windows Taskbar or use the optional System Tray icon — clicking toggles the window open/hidden instantly.
   - **Custom Global Hotkey Recorder**: Record any modifier + key combo or standalone Function key inside Settings.
   - **Launch at Login**: Native Windows startup integration with independent **Start silently in background** toggle.
-  - Built for always-on low memory usage: disk PNG icon cache, warm first page with deferred neighbor realization, Reduce Motion support, and idle working-set trimming.
+  - Built for always-on low memory usage: disk PNG icon cache, warm pages 0–1 for instant wake-up, Reduce Motion support, and gentle idle cache trimming.
 - **🛠️ Customization, Backup & Auto-Update**
   - Adjustable icon size, show/hide app names, scroll sensitivity, custom scanned folders, hidden apps manager (with icons & Pinyin search), pop-up modal confirmations, bilingual UI (`English` / `简体中文` / `Follow System`), portable JSON **Export / Import**, and built-in GitHub Releases update checker.
 
@@ -66,8 +66,8 @@
 #### Option 1: Standalone Installer or Portable ZIP (Recommended)
 
 1. Download either package from the [Releases page](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest):
-   - **Standalone Installer**: `LaunchNow_Setup_1.0.2_x64.exe` (one-click install / upgrade)
-   - **Portable ZIP**: `LaunchNow_Portable_1.0.2_x64.zip` (unzip and run `LaunchNow.exe` directly)
+   - **Standalone Installer**: `LaunchNow_Setup_1.0.3_x64.exe` (one-click install / upgrade)
+   - **Portable ZIP**: `LaunchNow_Portable_1.0.3_x64.zip` (unzip and run `LaunchNow.exe` directly)
 2. Both packages are **completely self-contained** (no need to separately install .NET 10 or Windows App Runtime).
 3. Launch **LaunchNow** — pin it to your Taskbar, or configure **Launch at Login**, **Start silently in background**, and a **Global Hotkey** inside Settings (`Ctrl + ,`).
 
@@ -96,8 +96,8 @@ powershell -ExecutionPolicy Bypass -File .\Installer\BuildInstaller.ps1
 ```
 
 Both self-contained packages will be generated in `Release\`:
-- `Release\LaunchNow_Setup_1.0.2_x64.exe` (Standalone Installer)
-- `Release\LaunchNow_Portable_1.0.2_x64.zip` (Portable ZIP)
+- `Release\LaunchNow_Setup_1.0.3_x64.exe` (Standalone Installer)
+- `Release\LaunchNow_Portable_1.0.3_x64.zip` (Portable ZIP)
 
 ---
 
@@ -148,14 +148,14 @@ LaunchNow/
 - **📁 弹簧文件夹与连续拖拽引擎**：支持页内及跨页流畅排序；将应用拖到另一应用或文件夹上悬停 **2 秒**（带圆角矩形 GPU 进度环）自动新建/打开文件夹并继续在内部拖拽定位；支持将应用拖出文件夹继续放置到外层网格，按住 `Alt` 键可启用**锁定模式**方便归类整理。
 - **🔍 离线即时搜索与完整中文输入法支持**：支持本地化名称、英文名/可执行文件名、首字母缩写（如 `vsc`）、离线中文全拼与拼音首字母（如 `wx` / `weixin`、`jsq`），原生兼容微软拼音等中文输入法（IME）。
 - **🖱️ 硬件级精准翻页与全键盘操作**：基于 Win32 Raw Input 区分精准触控板与物理鼠标滚轮，实现单次滑动严格翻一页且连续快滑无卡顿；支持 `Ctrl+F` 搜索、`Ctrl+,` 设置、`Ctrl+R` 重新扫描、`Ctrl+1~9` 跳页、方向键选择与 `Enter` 启动。
-- **⚡ 轻量后台常驻与系统集成**：支持固定到任务栏点击切换显示/隐藏、系统托盘图标、自定义全局快捷键录制器、原生开机自启与静默后台启动；内置磁盘图标缓存、首页常驻预热与闲置内存整理。
+- **⚡ 轻量后台常驻与系统集成**：支持固定到任务栏点击切换显示/隐藏、系统托盘图标、自定义全局快捷键录制器、原生开机自启与静默后台启动；内置磁盘图标缓存、前两页常驻预热与温和闲置缓存清理。
 - **🛠️ 深度定制、备份与自动检查更新**：支持图标大小调节、隐藏应用管理、自定义扫描文件夹、居中弹窗反馈、中英双语界面、JSON 布局配置导出/导入以及 GitHub Releases 更新检查。
 
 ### 🚀 安装与使用
 
 1. **直接安装或绿色便携版（推荐）**：前往 [Releases 页面](https://github.com/AndreaKevinGuo/LaunchNow-for-Windows/releases/latest) 下载：
-   - **独立安装包**：`LaunchNow_Setup_1.0.2_x64.exe`（双击一键安装/覆盖升级）
-   - **绿色便携版**：`LaunchNow_Portable_1.0.2_x64.zip`（解压后直接运行 `LaunchNow.exe`）
+   - **独立安装包**：`LaunchNow_Setup_1.0.3_x64.exe`（双击一键安装/覆盖升级）
+   - **绿色便携版**：`LaunchNow_Portable_1.0.3_x64.zip`（解压后直接运行 `LaunchNow.exe`）
    两种包均已内置独立运行时，无需额外安装 .NET 或 Windows App Runtime。
 2. **源码编译与打包**：
    - 环境要求：Windows 10 (19041+) / Windows 11 (x64)、[.NET 10 SDK](https://dotnet.microsoft.com/)。

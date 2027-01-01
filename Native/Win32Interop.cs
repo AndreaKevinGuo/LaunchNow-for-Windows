@@ -138,6 +138,19 @@ internal static class Win32Interop
     public const uint TPM_RETURNCMD = 0x0100;
     public const uint TPM_NONOTIFY = 0x0080;
 
+    public const uint PM_NOREMOVE = 0x0000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MSG
+    {
+        public nint hwnd;
+        public uint message;
+        public nuint wParam;
+        public nint lParam;
+        public uint time;
+        public POINT pt;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT
     {
@@ -411,6 +424,15 @@ internal static class Win32Interop
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool PostMessageW(nint hWnd, uint msg, nuint wParam, nint lParam);
 
+    [DllImport("user32.dll")]
+    public static extern bool PeekMessageW(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+    [DllImport("user32.dll")]
+    public static extern int GetMessageW(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    public static extern void PostQuitMessage(int nExitCode);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern nint FindWindowW(string? lpClassName, string? lpWindowName);
 
@@ -587,12 +609,6 @@ internal static class Win32Interop
 
     [DllImport("kernel32.dll")]
     public static extern void GetSystemTimeAsFileTime(out FILETIME lpSystemTimeAsFileTime);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern bool SetProcessWorkingSetSizeEx(nint hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize, uint flags);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    public static extern bool K32EmptyWorkingSet(nint hProcess);
 
     // imm32.dll — ensure default IME context (Chinese/CJK TSF/IMM) stays attached on borderless windows
     public const uint IACE_DEFAULT = 0x0010;
@@ -935,20 +951,23 @@ internal static class Win32Interop
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, exStyle);
     }
 
-    public static void TrimWorkingSet()
+    /// <summary>
+    /// Clears Windows Explorer's STARTF_FORCEONFEEDBACK spinning cursor (IDC_APPSTARTING) as early
+    /// as possible. Pass forceGetMessageExit=true ONLY on immediate exit paths (never before starting
+    /// the WinUI message loop, or the queued WM_QUIT would terminate Application.Start).
+    /// </summary>
+    public static void DismissAppStartingCursor(bool forceGetMessageExit = false)
     {
         try
         {
-            var proc = GetCurrentProcess();
-            if (!K32EmptyWorkingSet(proc))
+            _ = PeekMessageW(out var msg, nint.Zero, 0, 0, PM_NOREMOVE);
+            if (forceGetMessageExit)
             {
-                SetProcessWorkingSetSizeEx(proc, new nint(-1), new nint(-1), 0);
+                PostQuitMessage(0);
+                _ = GetMessageW(out msg, nint.Zero, 0, 0);
             }
         }
-        catch
-        {
-            // Ignore trimming failure
-        }
+        catch { }
     }
 
     public static int GetLowWord(nint value) => (short)(value.ToInt64() & 0xFFFF);
